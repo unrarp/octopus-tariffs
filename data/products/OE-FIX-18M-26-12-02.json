@@ -1,5 +1,5 @@
 {
-  "available_from": "2026-12-02T00:00:00Z",
+  "available_from": "2026-12-02T17:30:00Z",
   "available_to": null,
   "brand": "OCTOPUS_ENERGY",
   "code": "OE-FIX-18M-26-12-02",
@@ -259,7 +259,7 @@
       }
     }
   },
-  "fetchedAt": "2026-12-03T07:02:16.671Z",
+  "fetchedAt": "2026-12-04T07:01:34.115Z",
   "four_rate_ev_electricity_tariffs": {},
   "full_name": "Octopus 18M Fixed December 2026 v2",
   "is_business": false,
