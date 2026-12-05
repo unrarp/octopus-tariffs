@@ -1,6 +1,6 @@
 {
   "available_from": "2026-12-02T17:30:00Z",
-  "available_to": null,
+  "available_to": "2026-12-03T17:30:00Z",
   "brand": "OCTOPUS_ENERGY",
   "code": "OE-FIX-12M-26-12-02",
   "description": "This fixed tariff locks in your unit rates and standing charges for 12 months.  This tariff has a £50 early exit fee per fuel.",
@@ -259,7 +259,7 @@
       }
     }
   },
-  "fetchedAt": "2026-12-04T07:01:34.115Z",
+  "fetchedAt": "2026-12-05T07:01:41.438Z",
   "four_rate_ev_electricity_tariffs": {},
   "full_name": "Octopus 12M Fixed December 2026 v2",
   "is_business": false,
