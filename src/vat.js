@@ -6,8 +6,8 @@
 const SCHEDULE = {
   electricity: [
     { from: '0000-01-01', rate: 0.05 },
-    { from: '2026-10-01', rate: 0 }, // temporary zero rate
-    { from: '2027-04-01', rate: 0.05 },
+    { from: '2026-10-01', rate: 0 }, // temporary zero rate, extended to 30 June 2027 at Budget 2026
+    { from: '2027-07-01', rate: 0.05 },
   ],
   gas: [{ from: '0000-01-01', rate: 0.05 }],
 };
