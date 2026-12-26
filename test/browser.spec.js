@@ -358,6 +358,39 @@ test('a chip hides its line on every chart and shows it again, the You chip incl
   }
 });
 
+for (const colorScheme of ['light', 'dark']) {
+  test(`a switched-off legend entry stays readable in ${colorScheme}: 4.5:1 or more, and unlike one that is on`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await open(page);
+    const read = (line) =>
+      page.locator(`#chips .chip[data-line="${line}"]`).evaluate((chip) => {
+        const rgb = (c) =>
+          c
+            .match(/[\d.]+/g)
+            .slice(0, 3)
+            .map(Number);
+        const lum = (c) => {
+          const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const page = rgb(getComputedStyle(document.body).backgroundColor);
+        const alpha = Number(getComputedStyle(chip).opacity);
+        return ['b', 'small'].map((sel) => {
+          const ink = rgb(getComputedStyle(chip.querySelector(sel)).color).map(
+            (v, i) => v * alpha + page[i] * (1 - alpha),
+          );
+          const [hi, lo] = [lum(ink), lum(page)].sort((a, b) => b - a);
+          return (hi + 0.05) / (lo + 0.05);
+        });
+      });
+    const off = await read('cap');
+    for (const ratio of off) expect(ratio).toBeGreaterThanOrEqual(4.5);
+    expect((await read('flexible'))[0]).toBeGreaterThan(off[0] * 1.5);
+  });
+}
+
 test('the cap and a family off sale start switched off, after the chips on sale; a click switches one on', async ({
   page,
 }) => {
