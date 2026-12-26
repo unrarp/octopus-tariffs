@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readCsv } from './csv.js';
 import { addDays, ukDay } from './days.js';
 import { endpointsOf, MAPS } from './families.js';
+import { expand } from './site/lib/runs.js';
 import { vat, vatPeriodsBetween } from './vat.js';
 
 /** The series modules that exist, read from src/series/: adding a series means adding its module there. */
@@ -157,31 +158,26 @@ export function checkCap(rows, regionKeys, failures, warnings) {
   return latest;
 }
 
-/** Failures for one built series file: one point per consecutive day from `first` (when known) ending at `last`, every version null or in `codes`. */
+/** Failures for one built series file: runs in day order from `first` (when known) to the day after `last`, every version null or in `codes`. */
 function checkSeries(file, label, fuels, codes, first, last, failures) {
   for (const fuel of fuels) {
-    const days = file[fuel]?.days;
-    if (!Array.isArray(days) || days.length === 0) {
-      failures.push(`${label}: ${fuel}.days is missing or empty`);
+    const { runs, end } = file[fuel] ?? {};
+    if (!Array.isArray(runs) || runs.length === 0) {
+      failures.push(`${label}: ${fuel}.runs is missing or empty`);
       continue;
     }
-    if (first && days[0].day !== first) failures.push(`${label}: ${fuel} days start ${days[0].day}, want ${first}`);
-    for (let i = 1; i < days.length; i++) {
-      const want = addDays(days[i - 1].day, 1);
-      if (days[i].day === want) continue;
-      const what = days[i].day === days[i - 1].day ? 'repeats' : 'skips to';
-      failures.push(`${label}: ${fuel} day ${days[i - 1].day} is followed by ${days[i].day} (${what}), want ${want}`);
-      break;
-    }
-    if (days.at(-1).day !== last)
-      failures.push(`${label}: ${fuel} days end ${days.at(-1).day}, want ${last} (generatedAt)`);
-    const unknown = days.find((d) => d.version !== null && !codes.has(d.version));
+    if (first && runs[0].from !== first) failures.push(`${label}: ${fuel} runs start ${runs[0].from}, want ${first}`);
+    const i = runs.findIndex((r, n) => !isDay(r.from) || (n > 0 && r.from <= runs[n - 1].from));
+    if (i >= 0) failures.push(`${label}: ${fuel} run ${i} from ${runs[i].from} is not a day after the run before it`);
+    const want = addDays(last, 1);
+    if (end !== want) failures.push(`${label}: ${fuel} runs end ${end}, want ${want} (the day after generatedAt)`);
+    const unknown = runs.find((r) => r.version !== null && !codes.has(r.version));
     if (unknown)
-      failures.push(`${label}: ${fuel} day ${unknown.day} has version ${unknown.version}, not a listed version`);
+      failures.push(`${label}: ${fuel} run from ${unknown.from} has version ${unknown.version}, not a listed version`);
   }
 }
 
-/** The day the Energy Price Guarantee ended: site/lib/compare.js's MIN_START, restated so this file stays free of site code. */
+/** The day the Energy Price Guarantee ended: site/lib/compare.js's MIN_START, restated so this file needs no more of the site than its file format. */
 const GUARANTEE_END = '2023-07-01';
 
 /** A built series' days for a fuel; none when the file is malformed, which checkSeries reports. */
@@ -252,8 +248,14 @@ function checkBuild(docsRoot, config, capFrom, failures, warnings) {
         failures.push(e.code === 'ENOENT' ? `${label}: missing` : `${label}: unreadable: ${e.message}`);
         continue;
       }
+      const before = failures.length;
       checkSeries(file, label, family.fuels, new Set(family.versions.map((v) => v.code)), family.first, last, failures);
-      files[family.id] = file;
+      if (failures.length > before) continue;
+      try {
+        files[family.id] = expand(file);
+      } catch (e) {
+        failures.push(`${label}: does not expand to days: ${e.message}`);
+      }
     }
     const variable = (config.families ?? []).find((f) => f.kind === 'variable');
     if (files.cap && files[variable?.id])

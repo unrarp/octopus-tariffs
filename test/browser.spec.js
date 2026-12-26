@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 import { build } from '../src/build.js';
 import { annualAt, capSeries, costSince, dailyCosts, versionSeries } from '../src/site/lib/compare.js';
 import { annualCost } from '../src/site/lib/cost.js';
+import { collapse, expand } from '../src/site/lib/runs.js';
 
 const ROOT = fileURLToPath(new URL('./fixtures/build', import.meta.url));
 const BUILT = new Date('2026-10-21T06:00:00.000Z'); // the fixture's collection time, the build's generatedAt
@@ -322,9 +323,9 @@ test('changing the window redraws every chart over the new span', async ({ page 
 test('a window ending on 31 Aug starts on 28 Feb, not 3 Mar: months are clamped to the month end', async ({ page }) => {
   // The data as a build on 30 Aug would have it: every daily series cut after that day.
   await page.route('**/data/_*/*.json', async (route) => {
-    const file = await (await route.fetch()).json();
+    const file = expand(await (await route.fetch()).json());
     for (const fuel of ['electricity', 'gas']) file[fuel].days = file[fuel].days.filter((p) => p.day <= '2026-08-30');
-    await route.fulfill({ json: file });
+    await route.fulfill({ json: collapse(file) });
   });
   await open(page, '', { at: Date.parse('2026-08-30T12:00:00Z') });
   await page.click('#window button[data-v="6"]');
@@ -687,7 +688,7 @@ const FAMILY = {
   'OE-FIX-6M-': ['oe-fix-6m', 'fixed'],
   'VAR-': ['flexible', 'variable'],
 };
-const builtFile = (region, id) => JSON.parse(readFileSync(join(out, 'data', region, `${id}.json`), 'utf8'));
+const builtFile = (region, id) => expand(JSON.parse(readFileSync(join(out, 'data', region, `${id}.json`), 'utf8')));
 const seriesOf = (code, fuel, region = '_C') => {
   if (code === 'cap') return capSeries(builtFile(region, 'cap')[fuel]);
   const [id, kind] = Object.entries(FAMILY).find(([p]) => code.startsWith(p))[1];
@@ -1092,10 +1093,10 @@ test('a rate missing today leaves the projection blank, not £0, and marks every
 }) => {
   // London's Flexible with no rate on the cutoff day: a fix's roll-on and every projection have nothing to price
   await page.route('**/data/_C/flexible.json', async (route) => {
-    const file = await (await route.fetch()).json();
+    const file = expand(await (await route.fetch()).json());
     for (const rows of [file.electricity.days, file.electricity.versions[FLEX].days])
       for (const p of rows) if (p.day === CUTOFF) Object.assign(p, { unit: null, standingCharge: null });
-    await route.fulfill({ json: file });
+    await route.fulfill({ json: collapse(file) });
   });
   await open(page);
   await page.selectOption('#mine', MINE_FIX);
@@ -1139,10 +1140,10 @@ test('unpriced days are named by where they sit: a gap inside the span, or no ra
 }) => {
   // London's cap with August missing: priced in July and again from September.
   await page.route('**/data/_C/cap.json', async (route) => {
-    const file = await (await route.fetch()).json();
+    const file = expand(await (await route.fetch()).json());
     for (const p of file.electricity.days)
       if (p.day.startsWith('2026-08')) Object.assign(p, { unit: null, standingCharge: null });
-    await route.fulfill({ json: file });
+    await route.fulfill({ json: collapse(file) });
   });
   await open(page);
   await page.selectOption('#add', 'cap');

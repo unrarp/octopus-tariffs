@@ -1,5 +1,6 @@
 import { annualAt, capSeries, dailyCosts, MIN_START, versionSeries } from './lib/compare.js?v=8e264c19';
 import { annualCost } from './lib/cost.js?v=c82eec7e';
+import { expand } from './lib/runs.js?v=51b2ef7a';
 
 // The family line colours, slot n going to the n-th family in families.json (categorical: fixed order, never cycled, so
 // a family keeps its colour when another is added after it). Each slot is [light, dark]: the dataviz reference palette's
@@ -1485,7 +1486,7 @@ async function main() {
     let files;
     try {
       files = await Promise.all(
-        ['cap', ...meta.families.map((f) => f.id)].map((id) => get(`./data/${region}/${id}.json`)),
+        ['cap', ...meta.families.map((f) => f.id)].map((id) => get(`./data/${region}/${id}.json`).then(expand)),
       );
     } catch {
       if (state.region !== region) return; // superseded by a later pick

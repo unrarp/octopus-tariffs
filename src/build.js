@@ -6,6 +6,7 @@ import { readCsv } from './csv.js';
 import { addDays, addMonths, dayRange, ukDay } from './days.js';
 import { familyOf, MAPS } from './families.js';
 import { TDCV } from './site/lib/cost.js';
+import { collapse } from './site/lib/runs.js';
 import { incVat } from './vat.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,7 +18,7 @@ const PAYMENT_KEYS = { fixed: ['direct_debit_monthly'], variable: ['direct_debit
 /** The earliest day a comparison can start (the Energy Price Guarantee ends before it); older versions get no own series. */
 const SINCE = '2023-07-01';
 /** Stamped in dependency order: each file's import specifiers carry the hashes of the files before it. */
-const STAMPED = ['lib/profile.js', 'lib/cost.js', 'lib/compare.js', 'app.js'];
+const STAMPED = ['lib/runs.js', 'lib/profile.js', 'lib/cost.js', 'lib/compare.js', 'app.js'];
 const IMPORT = /(from\s+)'(\.{1,2}\/(?:[\w-]+\/)*[\w-]+\.js)'/g;
 
 const hashOf = (content) => createHash('sha256').update(content).digest('hex').slice(0, 8);
@@ -250,11 +251,12 @@ export async function build({
             : { days: [], versions: {} },
         ]),
       );
-      json(join(out, 'data', region, `${family.id}.json`), file);
+      json(join(out, 'data', region, `${family.id}.json`), collapse(file));
       write(join(out, 'data', region, `${family.id}.csv`), csvOf(file));
     }
   }
-  for (const region of regions) json(join(out, 'data', region, 'cap.json'), capFile(caps, region, capFrom, end));
+  for (const region of regions)
+    json(join(out, 'data', region, 'cap.json'), collapse(capFile(caps, region, capFrom, end)));
 
   write(join(out, '.nojekyll'), '');
   buildSite({ site, out });

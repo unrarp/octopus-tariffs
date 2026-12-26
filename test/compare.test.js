@@ -7,6 +7,7 @@ import { build } from '../src/build.js';
 import { annualAt, capSeries, costSince, dailyCosts, versionSeries } from '../src/site/lib/compare.js';
 import { annualCost } from '../src/site/lib/cost.js';
 import { dailyKwh } from '../src/site/lib/profile.js';
+import { expand } from '../src/site/lib/runs.js';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'build');
 const NOW = '2026-10-21T06:00:00.000Z';
@@ -23,7 +24,7 @@ const expected = (fuel, kwh, triples) =>
 const same = (from, n, u, sc) => dayList(from, n).map((d) => [d, u, sc]);
 
 let out;
-const file = (region, name) => JSON.parse(readFileSync(join(out, 'data', region, `${name}.json`), 'utf8'));
+const file = (region, name) => expand(JSON.parse(readFileSync(join(out, 'data', region, `${name}.json`), 'utf8')));
 before(async () => {
   out = mkdtempSync(join(tmpdir(), 'compare-'));
   await build({ root: FIXTURE, out, now: NOW, site: join(tmpdir(), 'octopus-tariffs-no-site') });

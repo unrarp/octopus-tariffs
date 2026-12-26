@@ -7,6 +7,7 @@ import { before, test } from 'node:test';
 import { build } from '../src/build.js';
 import { dayRange } from '../src/days.js';
 import { TDCV } from '../src/site/lib/cost.js';
+import { expand } from '../src/site/lib/runs.js';
 import { validate } from '../src/validate.js';
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'build');
@@ -19,7 +20,9 @@ const V1 = 'VAR-25-01-01';
 const V2 = 'VAR-25-12-15';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'build-'));
-const readJson = (out, ...p) => JSON.parse(readFileSync(join(out, 'data', ...p), 'utf8'));
+const readStored = (out, ...p) => JSON.parse(readFileSync(join(out, 'data', ...p), 'utf8'));
+/** A built file as the site sees it: a region's series expanded to days. */
+const readJson = (out, ...p) => (p.length > 1 ? expand(readStored(out, ...p)) : readStored(out, ...p));
 const at = (days, day) => days.find((d) => d.day === day);
 
 let out;
@@ -227,6 +230,24 @@ test('the per-family CSV has the documented header, empty cells for null, and a 
   assert.equal(lines.at(-1), `2026-10-21,${F3},28,41.4,${F3},9.765,30.66`);
 });
 
+test('a series is stored as one run per change, so a day without one moves only its end', async () => {
+  const { runs, end } = readStored(out, '_C', 'cap.json').electricity;
+  assert.deepEqual(
+    runs.map((r) => r.from),
+    ['2026-07-01', '2026-10-01'],
+  );
+  assert.equal(end, '2026-10-22');
+  const later = temp();
+  try {
+    await build({ root: FIXTURE, out: later, now: '2026-10-22T06:00:00.000Z', site: NO_SITE });
+    const next = readStored(later, '_C', 'cap.json').electricity;
+    assert.deepEqual(next.runs, runs);
+    assert.equal(next.end, '2026-10-23');
+  } finally {
+    rmSync(later, { recursive: true, force: true });
+  }
+});
+
 test('.nojekyll is written and the vendored chart library and typeface are copied to a non-default out', () => {
   assert.ok(existsSync(join(out, '.nojekyll')));
   assert.ok(existsSync(join(out, 'vendor', 'chart.umd.js')));
@@ -418,44 +439,41 @@ test('build validation: a missing family file or cap file fails', () => {
   );
 });
 
-test('build validation: a gap in the days fails', () => {
+test('build validation: runs out of day order fail', () => {
   const failures = tamper((f) => {
     const file = f('_C', 'flexible.json');
     const j = file.read();
-    j.electricity.days.splice(100, 1);
+    j.electricity.runs.reverse();
     file.write(j);
   });
-  assert.ok(
-    has(failures, 'docs/data/_C/flexible.json: electricity day 2025-04-10 is followed by 2025-04-12 (skips to)'),
-    failures.join('\n'),
-  );
+  assert.ok(has(failures, 'docs/data/_C/flexible.json: electricity run 1 from '), failures.join('\n'));
 });
 
-test('build validation: a repeated day fails', () => {
+test('build validation: a repeated run fails', () => {
   const failures = tamper((f) => {
     const file = f('_C', 'flexible.json');
     const j = file.read();
-    j.gas.days.splice(100, 0, j.gas.days[100]);
+    j.gas.runs.splice(1, 0, j.gas.runs[0]);
     file.write(j);
   });
-  assert.ok(has(failures, 'gas day 2025-04-11 is followed by 2025-04-11 (repeats)'), failures.join('\n'));
+  assert.ok(has(failures, 'gas run 1 from 2025-01-01 is not a day after the run before it'), failures.join('\n'));
 });
 
-test('build validation: days that stop before the generatedAt day fail', () => {
+test('build validation: runs that stop before the generatedAt day fail', () => {
   const failures = tamper((f) => {
     const file = f('_C', 'cap.json');
     const j = file.read();
-    j.electricity.days.pop();
+    j.electricity.end = '2026-10-21';
     file.write(j);
   });
-  assert.ok(has(failures, 'days end 2026-10-20, want 2026-10-21'), failures.join('\n'));
+  assert.ok(has(failures, 'runs end 2026-10-21, want 2026-10-22'), failures.join('\n'));
 });
 
 test('build validation: a version that families.json does not list fails, null is fine', () => {
   const failures = tamper((f) => {
     const file = f('_C', 'oe-fix-12m.json');
     const j = file.read();
-    j.electricity.days[3].version = 'OE-FIX-12M-99-99-99';
+    j.electricity.runs[0].version = 'OE-FIX-12M-99-99-99';
     file.write(j);
   });
   assert.ok(has(failures, 'has version OE-FIX-12M-99-99-99, not a listed version'), failures.join('\n'));
@@ -463,12 +481,22 @@ test('build validation: a version that families.json does not list fails, null i
     tamper((f) => {
       const file = f('_C', 'cap.json');
       const j = file.read();
-      j.gas.days[3].version = 'VAR-25-01-01';
+      j.gas.runs[0].version = 'VAR-25-01-01';
       file.write(j);
     }).length,
     1,
     'the cap lists no versions',
   );
+});
+
+test('build validation: a series file without its versions fails instead of throwing', () => {
+  const failures = tamper((f) => {
+    const file = f('_C', 'flexible.json');
+    const j = file.read();
+    delete j.gas.versions;
+    file.write(j);
+  });
+  assert.ok(has(failures, 'docs/data/_C/flexible.json: does not expand to days'), failures.join('\n'));
 });
 
 test('build validation: a family missing from the built families.json fails', () => {
@@ -503,24 +531,24 @@ test('build validation: a built family whose fuels differ from the config fails'
   assert.ok(has(failures, 'oe-fix-12m: fuels'), failures.join('\n'));
 });
 
-test('build validation: a family file whose days start after the first launch fails', () => {
+test('build validation: a family file whose runs start after the first launch fails', () => {
   const failures = tamper((f) => {
     const file = f('_C', 'flexible.json');
     const j = file.read();
-    j.gas.days.shift();
+    j.gas.runs[0].from = '2025-01-02';
     file.write(j);
   });
-  assert.ok(has(failures, 'flexible.json: gas days start 2025-01-02, want 2025-01-01'), failures.join('\n'));
+  assert.ok(has(failures, 'flexible.json: gas runs start 2025-01-02, want 2025-01-01'), failures.join('\n'));
 });
 
-test('build validation: a cap file whose days start after the first cap period fails', () => {
+test('build validation: a cap file whose runs start after the first cap period fails', () => {
   const failures = tamper((f) => {
     const file = f('_G', 'cap.json');
     const j = file.read();
-    j.electricity.days.shift();
+    j.electricity.runs[0].from = '2026-07-02';
     file.write(j);
   });
-  assert.ok(has(failures, 'cap.json: electricity days start'), failures.join('\n'));
+  assert.ok(has(failures, 'cap.json: electricity runs start'), failures.join('\n'));
 });
 
 // Asset hashing

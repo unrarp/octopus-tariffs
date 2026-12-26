@@ -70,7 +70,11 @@ products + rates + families.json + cap.json + src/vat.js
   unchanged one means no row took effect. `data/` and `docs/` (except
   `docs/vendor/`) are machine-written; never edit them by hand.
 - **Build** derives everything else: family membership, sale windows, daily
-  series, the comparison data. Nothing derived is stored in `data/`.
+  series, the comparison data. Nothing derived is stored in `data/`. The
+  series JSON in `docs/data/` holds one run per change of rate or version, not
+  a row per day: the routine commits it daily, and a row per day made the
+  repo grow by megabytes a day. `src/site/lib/runs.js` owns the format; the CSVs
+  still have a row per day, which adds about 0.15 MB a day.
 - **Inc VAT is derived, not copied.** The API prices a rate row that is still
   open at today's VAT rather than the period's, so the build takes
   `value_exc_vat` and applies the schedule in `src/vat.js`. Validation checks

@@ -281,6 +281,8 @@ test('the command prints prefixed lines and exits 1 on a failure', async () => {
     for (const n of ['validate.js', 'csv.js', 'families.js', 'days.js', 'vat.js']) copy(n);
     mkdirSync(join(t.root, 'src', 'series'));
     copy('series/stepped.js');
+    mkdirSync(join(t.root, 'src', 'site', 'lib'), { recursive: true });
+    copy('site/lib/runs.js');
     t.rates('AGILE-24-01-01', '_C', 'standing_charges');
     const r = spawnSync('node', [join(t.root, 'src', 'validate.js')], { encoding: 'utf8' });
     assert.equal(r.status, 1);
