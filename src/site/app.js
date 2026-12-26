@@ -132,7 +132,7 @@ async function main() {
     ],
     cap: [
       'Price cap',
-      "Ofgem's cap on standard variable tariffs: the most a supplier may charge per kWh and per day, set per region each quarter. A limit on rates, not a tariff or an average bill. Entered by hand from Ofgem's published levels; its grey dashed line, switched on in the legend, stops at the last period entered.",
+      "Ofgem's cap on standard variable tariffs: the most a supplier may charge per kWh and per day, set per region each quarter. A limit on rates, not a tariff or an average bill. Its grey dashed line, switched on in the legend, stops at the last period entered.",
     ],
     exitfee: [
       'Exit fee',
@@ -148,7 +148,7 @@ async function main() {
     ],
     profile: [
       'Seasonal pattern',
-      'Your kWh a year spread over the months like a typical home. Electricity: Elexon Profile Class 1 half-hourly demand, April 2025 to March 2026, summed per month (Ofgem price cap "Supplementary workbook to annex 2, 3 and 4 – demand and losses" v1.19); one weather year. Gas: Xoserve Annual Load Profile, gas year 2026-27, EUC E2601BND (domestic), summed per month, averaged over the 13 mainland LDZs.',
+      'Your kWh a year spread over the months like a typical home: more in winter, most of all for gas. Sources: Elexon Profile Class 1, April 2025 to March 2026 (electricity); Xoserve Annual Load Profile, 2026-27 (gas).',
     ],
     region: [
       'Region',
@@ -651,10 +651,9 @@ async function main() {
         ctx.moveTo(vx, a.top);
         ctx.lineTo(vx, a.bottom);
         ctx.stroke();
-        const w = ctx.measureText(label).width;
-        ctx.fillText(label, vx + 4 + w > a.right ? vx - 4 - w : vx + 4, a.top - 2);
+        ctx.fillText(label, Math.min(vx + 4, a.right - ctx.measureText(label).width), a.top - 2);
       };
-      vertical(cutoff(), 'today');
+      vertical(cutoff(), state.cmode === 'switch' ? 'today' : "today · dashed: if today's rates stay the same");
       chart.$switchAt = state.cmode === 'switch' && state.switchOn > cutoff() ? state.switchOn : null;
       if (chart.$switchAt) vertical(chart.$switchAt, 'switch');
       if (state.cmode !== 'paid') {
@@ -974,25 +973,6 @@ async function main() {
     } else line.replaceChildren(term('variable', 'Variable'), ...about, ' · no ', term('exitfee', 'exit fee'), '.');
   };
   const drawCompare = () => {
-    $('picked').replaceChildren(
-      ...state.picked.map((key) => {
-        const b = el(
-          'button',
-          { type: 'button', className: 'chip', dataset: { key }, ariaLabel: `Remove ${shortName(key)}` },
-          el('span', {
-            className: `key${key === 'cap' ? ' dash' : ''}`,
-            style: `--c:${key === mineCode() ? 'var(--text)' : colourOf(key)}`,
-          }),
-          shortName(key),
-          el('span', { className: 'x', textContent: '×', ariaHidden: 'true' }),
-        );
-        b.addEventListener('click', () => {
-          state.picked = state.picked.filter((k) => k !== key);
-          draw();
-        });
-        return b;
-      }),
-    );
     $('add').replaceChildren(
       el('option', { value: '', textContent: 'Add a tariff…' }),
       ...(state.picked.includes('cap') ? [] : [el('option', { value: 'cap', textContent: 'Ofgem price cap' })]),
@@ -1003,23 +983,14 @@ async function main() {
     Object.assign($('from'), { min: MIN_START, max: yesterday(), value: state.from, disabled: sw });
     $('switch-field').hidden = !sw;
     Object.assign($('switch'), { min: cutoff(), max: lastSwitch(), value: state.switchOn });
+    $('lead').hidden = !sw;
     $('lead').replaceChildren(
-      ...(sw
-        ? [
-            term('switch', 'If you switch'),
-            ' on ',
-            el('b', { textContent: fmtDate(state.switchOn) }),
-            ': ',
-            term('exitfee', 'exit fee'),
-            " once, then the new tariff's rates; the line crosses £0 when it has paid back.",
-          ]
-        : [
-            'From ',
-            el('b', { textContent: fmtDate(state.from) }),
-            ': solid, what each tariff would have ',
-            term('compare', 'charged'),
-            " so far; dashed, the next 12 months if today's rates stayed the same.",
-          ]),
+      term('switch', 'If you switch'),
+      ' on ',
+      el('b', { textContent: fmtDate(state.switchOn) }),
+      ': ',
+      term('exitfee', 'exit fee'),
+      " once, then the new tariff's rates; the line crosses £0 when it has paid back.",
     );
     if (sw) {
       drawSwitch();
@@ -1082,9 +1053,19 @@ async function main() {
       }),
     );
   };
-  /** A totals row: the line's key (in ink when `ink`), the name, its type, "you" on the anchor, then its figures. */
-  const totalsRow = (key, ink, figures) =>
-    el(
+  /** A totals row: the line's key (in ink when `ink`), the name, its type, "you" on the anchor, ×, then its figures. */
+  const totalsRow = (key, ink, figures) => {
+    const remove = el('button', {
+      type: 'button',
+      className: 'x',
+      ariaLabel: `Remove ${shortName(key)}`,
+      textContent: '×',
+    });
+    remove.addEventListener('click', () => {
+      state.picked = state.picked.filter((k) => k !== key);
+      draw();
+    });
+    return el(
       'li',
       { dataset: { key } },
       el('span', {
@@ -1099,8 +1080,10 @@ async function main() {
         el('span', { className: 'type', textContent: `(${typeOf(key)})` }),
         ...(key === anchor() ? [' ', el('span', { className: 'you-tag', textContent: 'you' })] : []),
       ),
+      remove,
       el('span', { className: 'figures' }, ...figures),
     );
+  };
   /**
    * "If I switch": from the switch date s to the comparison's end, each pick's line is the exit fee plus its running £
    * against staying put on the anchor, all at the cutoff's rates. Staying: my fixed tariff until its term end, then

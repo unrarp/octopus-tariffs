@@ -11,8 +11,9 @@ serves `docs/`.
 
 ## What the site shows
 
-- **Rates** (default): stepped lines of electricity and gas unit rates and
-  standing charges per family; the Ofgem price cap is a line to switch on.
+- **Rates** (default): stepped lines of electricity and gas unit rates per
+  family, with the standing charges in shorter charts under them; the Ofgem
+  price cap is a line to switch on.
 - **Annual cost**: estimated £ per year or month at your usage, dual fuel or
   electricity only.
 - **Your tariff** ("I'm on", since a date): a thick "You" line on every chart at
@@ -29,9 +30,9 @@ serves `docs/`.
   one rates panel shows that day on all four.
 - **Layout**: light or dark follows the OS until the theme button picks the
   other, remembered in the browser. A phone folds the inputs behind a one-line
-  summary and the legend entries that start off behind a count. Text is set in
-  Public Sans and headings in Newsreader, both vendored under
-  `docs/vendor/fonts/` with their Open Font License.
+  summary and the legend entries that start off behind a count. Text,
+  headings and charts are set in Public Sans, vendored under
+  `docs/vendor/fonts/` with its Open Font License.
 - **Compare tariffs**: a running-cost chart of the tariffs you pick (to start
   with: yours, Flexible and each fixed family's version on sale today), from a
   date: solid to today at the rates each would have charged, then dashed for
@@ -40,7 +41,8 @@ serves `docs/`.
   from your tariff (else Flexible); "£ paid" draws each running total; "if I switch" starts
   each line at your exit fee on a switch date and adds what that tariff would
   cost against staying put, so it pays back where it crosses £0. Under the
-  chart, each pick's total so far and over the next 12 months, or its payback day.
+  chart, a row per pick keys its line and gives its total so far and over the
+  next 12 months, or its payback day; the row's × removes it.
 - Definitions live in the (i) dialog, linked from each term; there are no
   inline hints.
 - A region select (remembered, else geolocated, else London) and a window

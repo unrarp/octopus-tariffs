@@ -138,7 +138,7 @@ function buildSite({ site, out }) {
   copy('app.css');
   const libDir = join(site, 'lib');
   for (const n of existsSync(libDir) ? readdirSync(libDir).filter((x) => x.endsWith('.js')) : []) copy(`lib/${n}`);
-  // vendor/ (the chart library and the typefaces) is kept by hand under docs/; any other out gets a copy
+  // vendor/ (the chart library and the typeface) is kept by hand under docs/; any other out gets a copy
   if (resolve(out) !== resolve(REPO, 'docs') && existsSync(join(REPO, 'docs', 'vendor')))
     cpSync(join(REPO, 'docs', 'vendor'), join(out, 'vendor'), { recursive: true });
   const hashes = new Map();

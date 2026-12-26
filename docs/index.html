@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Octopus Energy tariffs over time</title>
 <link rel="preload" href="./vendor/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="./vendor/fonts/newsreader-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./app.css?v=0069444d">
+<link rel="stylesheet" href="./app.css?v=97567238">
 <!-- A theme picked with the button applies before first paint; app.js owns the button and the stored value. -->
 <script>
 try {
@@ -23,7 +22,6 @@ try {
       <button id="theme" class="btn icon" type="button"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>
       <button id="info" class="btn icon info" type="button" title="How to read this page" aria-label="How to read this page">i</button>
     </div>
-    <p class="standfirst">What each Octopus tariff has charged, day by day, against the one you are on.</p>
   </header>
 
   <!-- On a phone the inputs fold behind this one-line summary of them. -->
@@ -62,9 +60,9 @@ try {
     <p id="load-error" class="load-error" hidden></p>
     <div id="rates" class="grid">
       <div class="chart panel-chart"><h3 id="t-electricity-unit">Electricity unit rate p/kWh</h3><canvas id="c-electricity-unit"></canvas></div>
-      <div class="chart panel-chart"><h3 id="t-electricity-standing">Electricity standing charge p/day</h3><canvas id="c-electricity-standing"></canvas></div>
       <div class="chart panel-chart"><h3 id="t-gas-unit">Gas unit rate p/kWh</h3><canvas id="c-gas-unit"></canvas></div>
-      <div class="chart panel-chart"><h3 id="t-gas-standing">Gas standing charge p/day</h3><canvas id="c-gas-standing"></canvas></div>
+      <div class="chart panel-chart minor"><h3 id="t-electricity-standing">Electricity standing charge p/day</h3><canvas id="c-electricity-standing"></canvas></div>
+      <div class="chart panel-chart minor"><h3 id="t-gas-standing">Gas standing charge p/day</h3><canvas id="c-gas-standing"></canvas></div>
     </div>
     <div id="annual" class="chart annual-chart" hidden><canvas id="c-annual"></canvas></div>
   </div>
@@ -75,12 +73,11 @@ try {
       <select id="add" aria-label="Add a tariff"></select>
       <label class="field">from <input id="from" type="date"></label>
     </div>
-    <div id="picked" class="chips compare-picked"></div>
-    <p id="lead" class="lead"></p>
     <div class="controls">
       <fieldset id="cmode" class="seg" aria-label="Chart"><button type="button" data-v="paid" aria-pressed="false">£ paid</button><button type="button" data-v="vs" aria-pressed="true">vs yours</button><button type="button" data-v="switch" aria-pressed="false">if I switch</button></fieldset>
       <label class="field" id="switch-field" hidden>on <input id="switch" type="date"></label>
     </div>
+    <p id="lead" class="lead" hidden></p>
     <div class="chart compare-chart"><canvas id="c-compare"></canvas></div>
     <ul id="totals" class="totals"></ul>
   </section>
@@ -98,6 +95,6 @@ try {
   </div>
 </dialog>
 <script src="./vendor/chart.umd.js?v=ecc3cd1e"></script>
-<script type="module" src="./app.js?v=06ef8181"></script>
+<script type="module" src="./app.js?v=faae81ef"></script>
 </body>
 </html>

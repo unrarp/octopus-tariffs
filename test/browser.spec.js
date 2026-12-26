@@ -172,16 +172,16 @@ test('at desktop width the inputs and every legend entry show, with no summary o
   await expect(page.locator('.chip[data-line="cap"]')).toBeVisible();
 });
 
-test('the page and its charts are set in the vendored typefaces', async ({ page }) => {
+test('the page, its headings and its charts are set in the vendored typeface', async ({ page }) => {
   await open(page);
   await page.evaluate(() => document.fonts.ready);
   const loaded = await page.evaluate(() =>
     [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family),
   );
-  expect(loaded.map((f) => f.replaceAll('"', '')).sort()).toEqual(['Newsreader', 'Public Sans']);
+  expect(loaded.map((f) => f.replaceAll('"', '')).sort()).toEqual(['Public Sans']);
   const family = (sel) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).fontFamily, sel);
   expect(await family('body')).toMatch(/^"?Public Sans/);
-  expect(await family('h1')).toMatch(/^"?Newsreader/);
+  expect(await family('h1')).toMatch(/^"?Public Sans/);
   expect(await page.evaluate(() => Chart.defaults.font.family)).toMatch(/^"Public Sans"/);
 });
 
@@ -245,6 +245,23 @@ test('the view control swaps the rates grid and the annual-cost chart; Per year 
   await view(page, 'rates');
   await expect(page.locator('#rates')).toBeVisible();
   await expect(page.locator('#annual')).toBeHidden();
+});
+
+test('the unit rates come first and stand taller than the standing charges', async ({ page }) => {
+  await open(page);
+  const boxes = await page
+    .locator('#rates .chart')
+    .evaluateAll((cs) => cs.map((c) => [c.querySelector('canvas').id, c.getBoundingClientRect().height]));
+  expect(boxes.map(([id]) => id)).toEqual([
+    'c-electricity-unit',
+    'c-gas-unit',
+    'c-electricity-standing',
+    'c-gas-standing',
+  ]);
+  const [eu, gu, es, gs] = boxes.map(([, h]) => h);
+  expect(gu).toBe(eu);
+  expect(gs).toBe(es);
+  expect(es).toBeLessThan(eu * 0.75);
 });
 
 test('every y axis starts at zero, and no panel title touches its top tick', async ({ page }) => {
@@ -649,7 +666,7 @@ const costFrom = (code, from, kwh = usage(), to = CUTOFF) =>
 const yearNow = (code, kwh = usage()) =>
   Object.entries(kwh).reduce((sum, [fuel, k]) => sum + annualAt(seriesOf(code, fuel), CUTOFF, k), 0);
 const gbp = (v) => `£${Math.round(v).toLocaleString('en-GB')}`;
-const picked = (page) => page.locator('#picked .chip').evaluateAll((cs) => cs.map((c) => c.dataset.key));
+const picked = (page) => page.locator('#totals li').evaluateAll((cs) => cs.map((c) => c.dataset.key));
 const END = '2027-10-21'; // 12 months after the cutoff: the comparison chart's right edge
 const FLEX = 'VAR-25-12-15'; // the Flexible version on sale at the cutoff
 /**
@@ -705,10 +722,7 @@ test('the comparison chart: each pick’s running £ from the date, solid to tod
   // the chart opens on "vs yours": at a year's scale the running totals of two tariffs sit on one another
   await expect(page.locator('#cmode button[aria-pressed="true"]')).toHaveAttribute('data-v', 'vs');
   await page.click('#cmode button[data-v="paid"]');
-  await expect(page.locator('#lead')).toHaveText(
-    "From 20 Oct 2026: solid, what each tariff would have charged so far; dashed, the next 12 months if today's rates stayed the same.",
-  );
-  await expect(page.locator('#lead a.term')).toHaveAttribute('href', '#fn-compare');
+  await expect(page.locator('#lead')).toBeHidden(); // the chart says what dashed means
   const lines = await compareLines(page);
   expect(lines.map((l) => [l.key, l.part, l.dash])).toEqual([
     [FLEX, 'past', []],
@@ -847,7 +861,7 @@ test('an empty gas field removes gas from every figure: the running totals, toda
 }) => {
   await open(page);
   await page.selectOption('#mine', 'OE-FIX-12M-26-01-15');
-  await page.click('#picked .chip[data-key="OE-FIX-12M-26-05-10"]'); // leaving mine and Flexible
+  await page.click('#totals li[data-key="OE-FIX-12M-26-05-10"] .x'); // leaving mine and Flexible
   await paid(page);
   await page.fill('#kwh-gas', '');
   const elec = usage(false);
@@ -873,13 +887,12 @@ test('an empty gas field removes gas from every figure: the running totals, toda
 
 test('one picked tariff draws its line alone, with no error text', async ({ page }) => {
   const errors = await open(page);
-  await page.click(`#picked .chip[data-key="${FLEX}"]`);
+  await page.click(`#totals li[data-key="${FLEX}"] .x`);
   expect(await picked(page)).toEqual(['OE-FIX-12M-26-05-10']);
   expect((await compareLines(page)).map((l) => [l.key, l.part])).toEqual([
     ['OE-FIX-12M-26-05-10', 'past'],
     ['OE-FIX-12M-26-05-10', 'future'],
   ]);
-  await expect(page.locator('#lead')).toContainText('From 20 Oct 2026: solid');
   await expect(page.locator('#totals li')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
@@ -901,7 +914,10 @@ test('adding and removing tariffs redraws the chart and the totals, in pick orde
     for (const [k, text] of rows) expect(text, k).toMatch(new RegExp(`^so far ${gbp(costFrom(k, '2026-05-10'))} · `));
   };
   await check(picks);
-  await page.click('#picked .chip[data-key="OE-FIX-12M-26-05-10"]');
+  await expect(page.locator('#totals li[data-key="OE-FIX-12M-26-05-10"] .x')).toHaveAccessibleName(
+    'Remove 12M May 2026 v1',
+  );
+  await page.click('#totals li[data-key="OE-FIX-12M-26-05-10"] .x');
   await check([FLEX, 'OE-FIX-12M-26-01-15', 'VAR-25-01-01']);
 });
 
@@ -915,13 +931,12 @@ test('choosing my tariff picks it first, sets the date to its since-date and dra
   // my pick's key is in ink, as its line is on every chart; another version of its family keeps the family colour
   const keys = await page.evaluate(() => {
     const ink = getComputedStyle(document.body).color;
-    const of = (k) => getComputedStyle(document.querySelector(`#picked .chip[data-key="${k}"] .key`)).borderTopColor;
+    const of = (k) => getComputedStyle(document.querySelector(`#totals li[data-key="${k}"] .key`)).borderTopColor;
     return [of('OE-FIX-12M-26-01-15') === ink, of('OE-FIX-12M-26-05-10') === ink];
   });
   expect(keys).toEqual([true, false]);
   await expect(page.locator('#from')).toHaveValue('2026-01-15');
   await expect(page.locator('#since')).toHaveValue('2026-01-15');
-  await expect(page.locator('#lead')).toContainText('From 15 Jan 2026:');
   await expect(page.locator('#mine-line')).toHaveText(
     `Fixed until 15 Jan 2027 · about ${gbp(yearNow('OE-FIX-12M-26-01-15'))}/yr · £150 to leave early.`,
   );
@@ -956,11 +971,29 @@ test('clicking a family line sets the comparison date to that version’s launch
   });
   await page.mouse.click(x, y); // 12M Fixed January 2026 v1 was on sale that day
   await expect(page.locator('#from')).toHaveValue('2026-01-15');
-  await expect(page.locator('#lead')).toContainText('From 15 Jan 2026');
 });
 
 test.describe('phone 390x844, four tariffs picked', () => {
   test.use({ viewport: { width: 390, height: 844 } });
+  test('the label over the chart says what dashed means and fits, however far right today sits', async ({ page }) => {
+    await page.addInitScript(() => {
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, ...rest) {
+        if (String(text).startsWith('today')) window.__today = { text, x, right: x + this.measureText(text).width };
+        return fillText.call(this, text, x, ...rest);
+      };
+    });
+    await open(page);
+    for (const from of ['2026-10-20', '2025-10-01']) {
+      await setFrom(page, from);
+      const label = await page.evaluate(() => ({ ...window.__today, end: __charts.compare.chartArea.right }));
+      expect(label.text).toBe("today · dashed: if today's rates stay the same");
+      expect(label.x, from).toBeGreaterThanOrEqual(0);
+      expect(label.right, from).toBeLessThanOrEqual(label.end + 0.5);
+    }
+    await page.click('#cmode button[data-v="switch"]'); // every line is dashed there, and the lead explains them
+    expect(await page.evaluate(() => window.__today.text)).toBe('today');
+  });
   test('no horizontal overflow; the chart and every totals row fit, nothing clipped', async ({ page }) => {
     await open(page);
     await page.selectOption('#add', 'cap');
@@ -1333,7 +1366,7 @@ test('if I switch: my tariff is flat at zero from the switch date; Flexible star
 }) => {
   const errors = await open(page);
   await page.selectOption('#mine', MINE_FIX);
-  await page.click('#picked .chip[data-key="OE-FIX-12M-26-05-10"]'); // leaving mine and Flexible
+  await page.click('#totals li[data-key="OE-FIX-12M-26-05-10"] .x'); // leaving mine and Flexible
   await switchMode(page);
   await expect(page.locator('#switch')).toHaveValue(CUTOFF);
   const lines = await compareLines(page);
@@ -1419,7 +1452,7 @@ test('if I switch: no exit fee from 49 days before my term ends; a switch date b
 test('if I switch with an empty gas field: the exit fee is the electricity one', async ({ page }) => {
   await open(page);
   await page.selectOption('#mine', MINE_FIX);
-  await page.click('#picked .chip[data-key="OE-FIX-12M-26-05-10"]'); // leaving mine and Flexible
+  await page.click('#totals li[data-key="OE-FIX-12M-26-05-10"] .x'); // leaving mine and Flexible
   await page.fill('#kwh-gas', '');
   await switchMode(page);
   const elec = usage(false);
@@ -1502,7 +1535,7 @@ test('back from if I switch to £ paid, the chart runs from the date again', asy
   await switchMode(page);
   await page.click('#cmode button[data-v="paid"]');
   await expect(page.locator('#from')).toBeEnabled();
-  await expect(page.locator('#lead')).toContainText('From 20 Oct 2026: solid');
+  await expect(page.locator('#lead')).toBeHidden();
   const lines = await compareLines(page);
   expect(lines.map((l) => [l.key, l.part])).toEqual([
     [FLEX, 'past'],
