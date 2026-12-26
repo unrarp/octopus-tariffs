@@ -339,6 +339,22 @@ test('a cap that ends before generatedAt warns on stderr and still builds', asyn
   }
 });
 
+test('a cap period published before it starts is in each region file as `next`, inc the VAT of its first day', async () => {
+  assert.equal(readJson(out, '_C', 'cap.json').next, null, 'nothing published after the October period');
+  const o = temp();
+  try {
+    await build({ root: FIXTURE, out: o, now: '2026-09-15T06:00:00Z', site: NO_SITE });
+    assert.deepEqual(readJson(o, '_C', 'cap.json').next, {
+      from: '2026-10-01',
+      electricity: { unit: 26, standingCharge: 49 },
+      gas: { unit: 6.405, standingCharge: 29.925 },
+    });
+    assert.equal(readJson(o, '_G', 'cap.json').next, null, 'no October row for the region');
+  } finally {
+    rmSync(o, { recursive: true, force: true });
+  }
+});
+
 test('the day of generatedAt is the UK day', async () => {
   const o = temp();
   try {

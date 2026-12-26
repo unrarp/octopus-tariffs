@@ -972,6 +972,21 @@ async function main() {
       );
     } else line.replaceChildren(term('variable', 'Variable'), ...about, ' · no ', term('exitfee', 'exit fee'), '.');
   };
+  /** The line on a cap period already published: the projection holds today's rates, so it would miss the change. */
+  const drawCapNext = () => {
+    const { next } = state.lines.find((l) => l.id === 'cap').file;
+    const now = next && annualNow('cap');
+    const then = next && fuels().reduce((sum, f) => sum + annualCost(next[f], kwh[f]), 0);
+    $('cap-next').hidden = now == null || pounds(now) === pounds(then);
+    if ($('cap-next').hidden) return;
+    $('cap-next').replaceChildren(
+      'The ',
+      term('cap', 'price cap'),
+      ` ${then > now ? 'rises' : 'falls'} from ${pounds(now)} to `,
+      el('b', { textContent: pounds(then) }),
+      ` a year at your usage on ${fmtDate(next.from)}. Flexible usually follows it; the dashed lines do not.`,
+    );
+  };
   const drawCompare = () => {
     $('add').replaceChildren(
       el('option', { value: '', textContent: 'Add a tariff…' }),
@@ -992,6 +1007,7 @@ async function main() {
       term('exitfee', 'exit fee'),
       " once, then the new tariff's rates; the line crosses £0 when it has paid back.",
     );
+    drawCapNext();
     if (sw) {
       drawSwitch();
       return;

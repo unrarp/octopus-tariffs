@@ -94,7 +94,10 @@ function fuelFile({ family, versions, windows, region, fuel, dataRoot, daily, pa
   return { days, versions: byVersion };
 }
 
-/** The family-file-shaped cap series of one region from the first cap period's start through the day before `end`. */
+/**
+ * The family-file-shaped cap series of one region from the first cap period's start through the day before `end`, plus
+ * `next`: the first period published but not yet started ({from, electricity, gas}, inc the VAT of its first day) or null.
+ */
 function capFile(caps, region, from, end) {
   const mine = caps.filter((r) => r.region === region);
   const file = {};
@@ -110,6 +113,12 @@ function capFile(caps, region, from, end) {
     });
     file[fuel] = { days, versions: {} };
   }
+  const next = mine.filter((r) => r.from >= end).sort((a, b) => a.from.localeCompare(b.from))[0];
+  const rate = (fuel) => ({
+    unit: incVat(next[fuel].unit, fuel, next.from),
+    standingCharge: incVat(next[fuel].standing, fuel, next.from),
+  });
+  file.next = next ? { from: next.from, electricity: rate('electricity'), gas: rate('gas') } : null;
   return file;
 }
 

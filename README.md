@@ -43,6 +43,8 @@ serves `docs/`.
   cost against staying put, so it pays back where it crosses £0. Under the
   chart, a row per pick keys its line and gives its total so far and over the
   next 12 months, or its payback day; the row's × removes it.
+  When the next price cap is already published, a line says what it does to a
+  year at your usage, since the dashed lines hold today's rates.
 - Definitions live in the (i) dialog, linked from each term; there are no
   inline hints.
 - A region select (remembered, else geolocated, else London) and a window

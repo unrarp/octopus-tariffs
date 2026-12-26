@@ -1075,6 +1075,32 @@ test('a rate missing today leaves the projection blank, not £0, and marks every
     await expect(page.locator(`#totals li[data-key="${key}"] .unranked`)).toHaveText('no rates today');
 });
 
+test('a published cap change is announced in Compare at the viewer’s usage; none published, no line', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(page.locator('#cap-next')).toBeHidden();
+  const next = {
+    from: '2027-01-01',
+    electricity: { unit: 33, standingCharge: 50 },
+    gas: { unit: 10, standingCharge: 30 },
+  };
+  await page.route('**/data/_C/cap.json', async (route) =>
+    route.fulfill({ json: { ...(await (await route.fetch()).json()), next } }),
+  );
+  await page.reload();
+  await page.waitForSelector('body[data-ready]', { state: 'attached' });
+  const line = page.locator('#cap-next');
+  await expect(line).toHaveText(
+    `The price cap rises from ${gbp(yearNow('cap'))} to £2,067 a year at your usage on 1 Jan 2027. Flexible usually follows it; the dashed lines do not.`,
+  );
+  await page.fill('#kwh-gas', '');
+  await expect(line).toContainText(`from ${gbp(yearNow('cap', usage(false)))} to £1,008 a year`);
+  next.electricity.unit = 20;
+  await page.reload();
+  await expect(line).toContainText('The price cap falls from');
+});
+
 test('unpriced days are named by where they sit: a gap inside the span, or no rates after the last priced day', async ({
   page,
 }) => {
