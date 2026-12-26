@@ -288,7 +288,7 @@ export function validate({ root, dataRoot = join(root, 'data'), docsRoot = join(
     return { failures, warnings, capThrough };
   }
   const loggedTariffs = new Set();
-  const sold = new Set(); // `${familyId}|${region}` for every family × region with a stored tariff
+  const sold = new Set(); // the ids of the families with a stored tariff in some region
 
   for (const file of readdirSync(productsDir).filter((n) => n.endsWith('.json'))) {
     const code = file.slice(0, -'.json'.length);
@@ -310,7 +310,7 @@ export function validate({ root, dataRoot = join(root, 'data'), docsRoot = join(
     if (owners.length > 1) failures.push(`product ${code} is matched by more than one family: ${owners.join(', ')}`);
 
     const endpoints = endpointsOf(detail, regionKeys);
-    for (const id of owners) for (const ep of endpoints) sold.add(`${id}|${ep.region}`);
+    if (endpoints.length) for (const id of owners) sold.add(id);
 
     for (const ep of endpoints) {
       loggedTariffs.add(ep.tariffCode);
@@ -322,7 +322,7 @@ export function validate({ root, dataRoot = join(root, 'data'), docsRoot = join(
         failures.push(e.code === 'ENOENT' ? `${label}: missing (product ${code})` : e.message);
         continue;
       }
-      if (rows.length === 0) warnings.push(`${label}: no rows`);
+      if (owners.length && rows.length === 0) warnings.push(`${label}: no rows`); // products in no family are only logged
       checkRows(rows, label, failures);
       if (owners.length) checkVat(rows, label, MAPS[ep.map], detail.available_from, failures);
     }
@@ -335,9 +335,7 @@ export function validate({ root, dataRoot = join(root, 'data'), docsRoot = join(
   }
 
   for (const f of config.families ?? []) {
-    for (const region of regionKeys) {
-      if (!sold.has(`${f.id}|${region}`)) warnings.push(`family ${f.id} has no stored tariff in region ${region}`);
-    }
+    if (!sold.has(f.id)) warnings.push(`family ${f.id} has no stored tariff in any region`);
   }
   checkBuild(docsRoot, config, capFrom, failures, warnings);
   return { failures, warnings, capThrough };

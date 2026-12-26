@@ -248,23 +248,25 @@ test('warns, without failing, for a CSV with zero rows', () => {
   const r = corrupted((t) => t.rates('VAR-22-11-01', '_C', 'standing_charges', csv()));
   assert.deepEqual(r.failures, []);
   assert.deepEqual(r.warnings, ['rates/E-1R-VAR-22-11-01-C/standing_charges.csv: no rows']);
+  const unshown = corrupted((t) => {
+    t.product(detailOf('GO-VAR-22-11-01', ['_C']));
+    for (const rel of ['standing_charges', 'standard_unit_rates']) t.rates('GO-VAR-22-11-01', '_C', rel, csv());
+  });
+  assert.deepEqual(unshown, { failures: [], warnings: [], capThrough: '2026-12-31' }, 'a product in no family');
 });
 
-test('warns, without failing, for a family with no stored tariff in a region', () => {
+test('warns, without failing, for a family with no stored tariff in any region; one sold in some regions is normal', () => {
   const r = corrupted((t) =>
     t.config({ ...CONFIG, families: [...CONFIG.families, FAMILY('oe-fix-6m', '^OE-FIX-6M-')] }),
   );
   assert.deepEqual(r.failures, []);
-  assert.deepEqual(r.warnings, [
-    'family oe-fix-6m has no stored tariff in region _C',
-    'family oe-fix-6m has no stored tariff in region _G',
-  ]);
+  assert.deepEqual(r.warnings, ['family oe-fix-6m has no stored tariff in any region']);
   const partial = corrupted((t) => {
     t.config({ ...CONFIG, families: [...CONFIG.families, FAMILY('oe-fix-6m', '^OE-FIX-6M-')] });
     t.product(detailOf('OE-FIX-6M-25-01-01', ['_G']));
     for (const rel of ['standing_charges', 'standard_unit_rates']) t.rates('OE-FIX-6M-25-01-01', '_G', rel);
   });
-  assert.deepEqual(partial.warnings, ['family oe-fix-6m has no stored tariff in region _C']);
+  assert.deepEqual(partial.warnings, []);
 });
 
 test('the command prints prefixed lines and exits 1 on a failure', async () => {
